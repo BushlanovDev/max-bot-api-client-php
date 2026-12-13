@@ -71,4 +71,21 @@ final class BotAddedToChatUpdateTest extends TestCase
         $this->assertTrue($update->isChannel);
         $this->assertSame(111222333, $update->chatId);
     }
+
+    #[Test]
+    public function canBeCreatedWithoutUser(): void
+    {
+        $data = [
+            'update_type' => 'bot_added',
+            'timestamp' => 1679000002,
+            'chat_id' => 444555666,
+            'is_channel' => false,
+        ];
+
+        $update = BotAddedToChatUpdate::fromArray($data);
+
+        $this->assertSame(444555666, $update->chatId);
+        $this->assertNull($update->user);
+        $this->assertFalse($update->isChannel);
+    }
 }
