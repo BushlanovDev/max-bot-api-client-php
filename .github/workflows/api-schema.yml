@@ -1,0 +1,75 @@
+name: API schema
+
+# Opens an issue when the official MAX Bot API schema no longer matches
+# docs/schema.yaml, so new methods and fields don't go unnoticed.
+
+on:
+  schedule:
+    - cron: "0 6 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+jobs:
+
+  compare:
+
+    runs-on: ubuntu-latest
+    name: Compare with max-messenger/api-schema
+
+    steps:
+      - name: Open an issue if the official schema changed
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          BRANCH: ${{ github.event.repository.default_branch }}
+          OFFICIAL: max-messenger/api-schema
+        run: |
+          set -euo pipefail
+
+          raw() { gh api "repos/$1/contents/$2?ref=$3" -H "Accept: application/vnd.github.raw"; }
+          version() { sed -n 's/^  version: *//p' "$1" | head -n 1; }
+
+          raw "$OFFICIAL" schema.yaml main > official.yaml
+          raw "$REPO" docs/schema.yaml "$BRANCH" > bundled.yaml
+
+          if cmp -s official.yaml bundled.yaml; then
+            echo "docs/schema.yaml matches the official schema."
+            exit 0
+          fi
+
+          sha=$(gh api "repos/$OFFICIAL/commits?path=schema.yaml&sha=main&per_page=1" --jq '.[0].sha')
+          short=${sha:0:7}
+
+          existing=$(gh issue list -R "$REPO" --state all --search "$short in:title" --json number --jq 'length')
+          if [ "$existing" != "0" ]; then
+            echo "An issue for $short already exists."
+            exit 0
+          fi
+
+          diff -u --label docs/schema.yaml --label "$OFFICIAL/schema.yaml" bundled.yaml official.yaml > schema.diff || true
+          limit=50000
+          {
+            echo "Официальная схема Bot API отличается от \`docs/schema.yaml\`."
+            echo
+            echo "- Версия: $(version bundled.yaml) → $(version official.yaml)"
+            echo "- Коммит схемы: https://github.com/$OFFICIAL/commit/$sha"
+            echo "- Changelog API: https://dev.max.ru/docs-api/changelog-api"
+            echo
+            echo "Changelog бывает полнее схемы: стоит проверить и его."
+            echo
+            echo '```diff'
+            head -c "$limit" schema.diff
+            echo
+            echo '```'
+            if [ "$(wc -c < schema.diff)" -gt "$limit" ]; then
+              echo
+              echo "Diff обрезан: полностью — в коммите схемы."
+            fi
+          } > body.md
+
+          gh issue create -R "$REPO" \
+            --title "Схема Bot API обновилась: $(version official.yaml) ($short)" \
+            --body-file body.md
