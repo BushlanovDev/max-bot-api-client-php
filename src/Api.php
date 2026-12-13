@@ -514,7 +514,6 @@ class Api
      * @return AbstractAttachmentRequest
      * @throws InvalidArgumentException
      * @throws RuntimeException
-     * @throws LogicException
      * @throws ClientApiException
      * @throws NetworkException
      * @throws ReflectionException
@@ -575,10 +574,6 @@ class Api
                 }
                 return new FileAttachmentRequest($uploadResult['token']);
         }
-
-        // @codeCoverageIgnoreStart
-        throw new LogicException("Attachment creation for type '$type->value' is not yet implemented."); // @phpstan-ignore-line
-        // @codeCoverageIgnoreEnd
     }
 
     /**
