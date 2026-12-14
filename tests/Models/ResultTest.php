@@ -18,6 +18,7 @@ final class ResultTest extends TestCase
         $data = [
             'success' => true,
             'message' => null,
+            'code' => null,
         ];
         $result = Result::fromArray($data);
 
@@ -37,6 +38,7 @@ final class ResultTest extends TestCase
         $data = [
             'success' => false,
             'message' => 'error message',
+            'code' => null,
         ];
         $result = Result::fromArray($data);
 
@@ -48,5 +50,30 @@ final class ResultTest extends TestCase
 
         $this->assertIsArray($array);
         $this->assertSame($data, $array);
+    }
+
+    #[Test]
+    public function readsTheErrorCode(): void
+    {
+        $data = [
+            'success' => false,
+            'message' => 'error message',
+            'code' => 'error.code',
+        ];
+        $result = Result::fromArray($data);
+
+        $this->assertFalse($result->success);
+        $this->assertSame('error.code', $result->code);
+        $this->assertSame($data, $result->toArray());
+    }
+
+    #[Test]
+    public function keepsTheCodeNullWhenMissing(): void
+    {
+        $result = Result::fromArray(['success' => true]);
+
+        $this->assertTrue($result->success);
+        $this->assertNull($result->message);
+        $this->assertNull($result->code);
     }
 }
